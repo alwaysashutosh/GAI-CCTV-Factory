@@ -152,7 +152,7 @@ def draw_final_detections(
         color = color_map.get(det.predicted_class, (180, 180, 180))
         cv2.rectangle(canvas, (x, y), (x + bw, y + bh), color, box_thick)
 
-        caption = f"{det.label} ({det.confidence:.2f})"
+        caption = f"{det.label} ({det.confidence_or_score:.2f})"
         (tw, th), baseline = cv2.getTextSize(
             caption, cv2.FONT_HERSHEY_SIMPLEX, font_scale, text_thick
         )

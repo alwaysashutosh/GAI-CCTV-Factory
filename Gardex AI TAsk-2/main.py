@@ -13,6 +13,7 @@ import pandas as pd
 
 from src.classification import classify_candidates, export_classification_csv
 from src.config import (
+    ANNOTATED_DIR,
     CLASSIFICATION_REPORT_CSV,
     CONTOUR_INTERMEDIATE_DIR,
     DATASET_DIR,
@@ -22,13 +23,18 @@ from src.config import (
     FRUITS360_ORANGE_DIR,
     FRUITS360_SUMMARY_CSV,
     GROUND_TRUTH_CSV,
+    INCLUDE_GREEN_APPLE_MASK,
     INTERMEDIATE_DIR,
     MIXED_IMAGES_DIR,
     PREPROCESS_INTERMEDIATE_DIR,
     REPORTS_DIR,
     WATERSHED_INTERMEDIATE_DIR,
 )
-from src.detection import candidates_to_records, extract_candidate_regions
+from src.detection import (
+    candidates_to_records,
+    extract_candidate_regions,
+    run_detection_pipeline,
+)
 from src.features import export_features_csv, extract_features_for_candidates
 from src.image_io import inspect_directory, inspect_image, list_image_files
 from src.preprocessing import preprocess_image, save_preprocessing_visualizations
@@ -471,20 +477,42 @@ def run_phase8_classification(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Classical Computer Vision Fruit Detection (Phases 1-8)"
+        description="Classical Computer Vision Fruit Detection Pipeline"
     )
     parser.add_argument(
         "--phase",
         type=int,
-        default=1,
-        choices=[1, 2, 3, 4, 5, 6, 7, 8],
-        help="Pipeline phase to run (1-8).",
+        default=9,
+        choices=[1, 2, 3, 4, 5, 6, 7, 8, 9],
+        help="Pipeline phase to run (1-8 intermediate phases, 9=full detection pipeline [default]).",
     )
     parser.add_argument(
         "--input",
         type=Path,
         default=None,
-        help="Input file or directory (defaults to Images-Input/mixed for phase 1, dataset for phase 2).",
+        help="Input image file or directory.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=ANNOTATED_DIR,
+        help="Output directory for annotated images (used by phase 9).",
+    )
+    parser.add_argument(
+        "--reports-dir",
+        type=Path,
+        default=REPORTS_DIR,
+        help="Directory for CSV/JSON detection reports (used by phase 9).",
+    )
+    parser.add_argument(
+        "--save-masks",
+        action="store_true",
+        help="Also save individual class masks during phase 9 detection.",
+    )
+    parser.add_argument(
+        "--include-green",
+        action="store_true",
+        help="Enable optional green-apple HSV/classification rule during phase 9.",
     )
     parser.add_argument(
         "--recursive",
@@ -574,6 +602,21 @@ def main() -> None:
         cls_df = run_phase8_classification(input_dir=input_path, recursive=recursive)
         print("=== Phase 8: Rule-Based Classification Summary ===")
         print(cls_df.to_string(index=False))
+    elif args.phase == 9:
+        input_path = args.input if args.input is not None else DATASET_DIR
+        recursive = True if args.input is None else args.recursive
+        summary_df, det_df = run_detection_pipeline(
+            input_path=input_path,
+            output_dir=args.output,
+            reports_dir=args.reports_dir,
+            save_masks=args.save_masks,
+            recursive=recursive,
+            include_green_apples=args.include_green or INCLUDE_GREEN_APPLE_MASK,
+        )
+        print("=== Phase 9: Fruit Detection Summary ===")
+        print(summary_df.to_string(index=False))
+        if not det_df.empty:
+            print(f"\nTotal accepted detections: {len(det_df)}")
 
 
 if __name__ == "__main__":
