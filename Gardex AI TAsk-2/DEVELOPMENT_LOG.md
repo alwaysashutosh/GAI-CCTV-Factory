@@ -150,3 +150,25 @@
 ### 3. Verification
 - `python main.py --phase 6`: Processed all 7/7 dataset images and saved separate debug visualizations for markers, boundaries, and regions.
 - `python -m pytest -v`: **20 passed in 8.57s** (`tests/test_phase1_image_io.py` through `tests/test_phase6_watershed.py`).
+
+---
+
+## Phase 7 — Candidate Feature Extraction (Completed)
+
+### 1. Implementation
+- Created `src/features.py` with `CandidateFeatures`, `extract_candidate_features()`, `extract_features_for_candidates()`, and `export_features_csv()`.
+- Features extracted per candidate strictly inside the rasterized region mask (excluding bounding-box background pixels):
+  - **Geometry**: `area`, `perimeter`, `width`, `height`, `aspect_ratio`, `circularity` (`4*pi*area/perimeter^2`), `solidity` (`contour_area / hull_area`), `extent` (`area / bbox_area`), `mask_pixel_count`.
+  - **HSV (wrap-around aware)**: `circular_mean_h` (circular mean in `[0, 180)` so wrap-around red pixels at `H~2` and `H~176` average to red rather than cyan), `median_h`, `mean_s`/`median_s`, `mean_v`/`median_v`, plus `red_hue_ratio`, `orange_hue_ratio`, and `green_hue_ratio`.
+  - **LAB**: `mean_l`/`median_l`, `mean_a`/`median_a`, `mean_b`/`median_b`.
+- All divisions and degenerate/empty contours are safely guarded (returning `0.0` without `NaN` or `ZeroDivisionError`).
+- Added `--phase 7` in `main.py` exporting `outputs/reports/phase7_features.csv` and `outputs/reports/phase7_feature_summary.csv`.
+
+### 2. Observed Feature Patterns (`phase7_features.csv`)
+- **Oranges (`1.png`, `2.png`, `5.png`)**: `circular_mean_h = 16.3–20.0`, `orange_hue_ratio >= 0.979`, high LAB yellowness (`mean_b = 184–200 > mean_a = 140–149`), high `solidity` (`0.91–0.99`) and `circularity` (`0.67–0.87`).
+- **Red apples**: `circular_mean_h` near `0/179` (`178.1–179.9` or `0.4–5.4`), `red_hue_ratio >= 0.90`, and LAB redness `mean_a = 155–185 > mean_b`.
+- **Yellow/stem apple fragments in `orange_mask`**: Smaller areas (`767–3,666` px), lower `mean_b` (`153–175`), and lower `extent`/`solidity` (`0.14–0.53`), often nested inside apple bounding boxes.
+
+### 3. Verification
+- `python main.py --phase 7`: Extracted features for all **185** watershed candidates across 7/7 dataset images into `outputs/reports/phase7_features.csv`.
+- `python -m pytest -v`: **23 passed in 8.71s** (`tests/test_phase1_image_io.py` through `tests/test_phase7_features.py`).
