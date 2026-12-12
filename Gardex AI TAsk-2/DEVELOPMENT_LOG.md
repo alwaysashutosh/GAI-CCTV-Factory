@@ -78,3 +78,27 @@
 ### 3. Verification
 - `python main.py --phase 3`: Generated masks and overlays for all 7/7 dataset images.
 - `python -m pytest -v`: **11 passed in 12.31s** (`tests/test_phase1_image_io.py`, `tests/test_phase2_preprocessing.py`, `tests/test_phase3_segmentation.py`).
+
+---
+
+## Phase 4 — Clean Masks with Morphology (Completed)
+
+### 1. Implementation
+- Added resolution-relative morphology parameters in `src/config.py`:
+  - Elliptical kernels (`MORPH_KERNEL_SHAPE = "ellipse"`), chosen to preserve rounded fruit contours.
+  - Opening kernel: `0.7%` of `min(H, W)` clamped to odd `[3, 9]` (`3` on `6.png`, `5` on `1.png`–`5.png`, `7` on `7.jpg`).
+  - Closing kernel: `1.2%` of `min(H, W)` clamped to odd `[5, 13]` (`7` on `6.png`, `9` on `1.png`–`5.png`, `13` on `7.jpg`).
+- Added `compute_relative_kernel_size()`, `clean_binary_mask()`, `clean_segmentation_masks()` (cleans apple & orange masks separately before combining), `count_mask_components()`, and `save_morphology_comparison()` in `src/segmentation.py`.
+- Wired `--phase 4` in `main.py`, saving `outputs/masks/cleaned_*_mask_*.png`, `outputs/intermediate/phase4_morphology/*_before_after.png`, and `outputs/reports/phase4_morphology_summary.csv`.
+
+### 2. Visual & Quantitative Observations
+- Small isolated specks dropped sharply across every image:
+  - `1.png`: Apple CCs `75 -> 7` (tiny `72 -> 4`), Orange CCs `67 -> 13` (tiny `58 -> 6`).
+  - `2.png`: Apple CCs `83 -> 7` (tiny `77 -> 4`), Orange CCs `29 -> 19` (tiny `15 -> 5`), eliminating thin rim artifacts while preserving pinched necks between touching fruits.
+  - `5.png`: Apple CCs `24 -> 7` (tiny `19 -> 3`), Orange CCs `29 -> 12` (tiny `22 -> 5`).
+  - `3.png`, `4.png`, `6.png`, `7.jpg`: Tiny noise components reduced by 85%–95% (e.g., `7.jpg` Apple tiny `607 -> 31`, Orange tiny `366 -> 15`).
+- Remaining limitations: Closing (`close=9`) on `3.png`'s dense combined mask bridged a few narrow 2–3px gaps (`CC=9 -> 1`), confirming that Phase 6 watershed separation is required for touching fruits; large interior yellow patches inside bi-color apples remain larger than the modest closing kernel.
+
+### 3. Verification
+- `python main.py --phase 4`: Processed all 7/7 dataset images and saved before-and-after comparisons.
+- `python -m pytest -v`: **15 passed in 13.70s** (`tests/test_phase1_image_io.py` through `tests/test_phase4_morphology.py`).

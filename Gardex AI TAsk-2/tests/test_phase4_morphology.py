@@ -20,7 +20,8 @@ from src.segmentation import (
 def test_compute_relative_kernel_size_is_odd_and_clamped() -> None:
     assert compute_relative_kernel_size((475, 740), ratio=0.007, min_size=3, max_size=9) == 3
     assert compute_relative_kernel_size((729, 1280), ratio=0.007, min_size=3, max_size=9) == 5
-    assert compute_relative_kernel_size((960, 1280), ratio=0.012, min_size=5, max_size=13) == 11
+    # 960 * 0.012 = 11.52 -> rounds to 12 (even) -> bumps up to odd 13
+    assert compute_relative_kernel_size((960, 1280), ratio=0.012, min_size=5, max_size=13) == 13
     k_large = compute_relative_kernel_size((4000, 4000), ratio=0.02, min_size=3, max_size=13)
     assert k_large == 13 and k_large % 2 == 1
 
