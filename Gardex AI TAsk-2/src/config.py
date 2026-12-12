@@ -103,3 +103,31 @@ WATERSHED_INTERMEDIATE_DIR = INTERMEDIATE_DIR / "phase6_watershed"
 # Phase 7: Feature extraction defaults
 FEATURES_REPORT_CSV = REPORTS_DIR / "phase7_features.csv"
 
+# Phase 8: Rule-based apple vs. orange classification thresholds
+CLASSIFY_MIN_MASK_PIXELS = 250
+# Below S=85, hue becomes unstable under neutral lighting/glare -> return 'unknown'.
+CLASSIFY_MIN_SATURATION = 85.0
+# Extreme slivers/fragments (very low solidity or extent) are rejected as 'unknown'.
+CLASSIFY_MIN_SOLIDITY = 0.35
+CLASSIFY_MIN_EXTENT = 0.20
+# Minimum winning score and score margin required to assign 'apple' or 'orange' instead of 'unknown'.
+CLASSIFY_MIN_CONFIDENCE = 0.70
+CLASSIFY_MIN_MARGIN = 0.15
+
+# Colour-rule thresholds (OpenCV HSV & LAB)
+CLASSIFY_RED_HUE_LOW_MAX = 8.0
+CLASSIFY_RED_HUE_HIGH_MIN = 168.0
+CLASSIFY_ORANGE_HUE_MIN = 11.0
+CLASSIFY_ORANGE_HUE_MAX = 25.0
+CLASSIFY_ORANGE_MIN_SAT = 165.0
+CLASSIFY_ORANGE_MIN_LAB_B = 175.0
+CLASSIFY_APPLE_MIN_LAB_A = 148.0
+
+# Optional green-apple rule (disabled in initial two-colour baseline).
+INCLUDE_GREEN_APPLE_RULE = False
+CLASSIFY_GREEN_HUE_MIN = 28.0
+CLASSIFY_GREEN_HUE_MAX = 65.0
+CLASSIFY_GREEN_MAX_LAB_A = 126.0
+
+CLASSIFICATION_REPORT_CSV = REPORTS_DIR / "phase8_classification.csv"
+
