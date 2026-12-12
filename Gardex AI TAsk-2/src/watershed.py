@@ -134,8 +134,14 @@ def find_fruit_center_markers(
                 comp_accepted.append((px, py, rad))
         accepted_peaks.extend(comp_accepted)
 
-    for px, py, _ in accepted_peaks:
-        cv2.circle(sure_fg, (px, py), seed_radius_px, 255, -1)
+    # Adaptive seed radius (clamped [seed_radius_px, 18]) spans small stem pits into the fruit body
+    # while staying far from adjacent fruit boundaries; erode mask 1px so seeds stay strictly interior.
+    safe_zone = cv2.erode(binary_mask, np.ones((3, 3), dtype=np.uint8), iterations=1)
+    for px, py, rad in accepted_peaks:
+        sr = max(seed_radius_px, min(18, int(round(0.30 * rad))))
+        cv2.circle(sure_fg, (px, py), sr, 255, -1)
+    if np.any(safe_zone > 0):
+        sure_fg = cv2.bitwise_and(sure_fg, safe_zone)
 
     # Guarantee any qualifying component with zero peaks still receives its max-distance center seed.
     for lbl in range(1, num_cc):
@@ -148,7 +154,8 @@ def find_fruit_center_markers(
         py, px = np.unravel_index(int(np.argmax(masked_dist)), masked_dist.shape)
         rad = float(distance_map[py, px])
         if rad > 0.0:
-            cv2.circle(sure_fg, (int(px), int(py)), max(2, min(seed_radius_px, int(rad))), 255, -1)
+            sr = max(2, min(seed_radius_px, int(rad)))
+            cv2.circle(sure_fg, (int(px), int(py)), sr, 255, -1)
             accepted_peaks.append((int(px), int(py), rad))
     return sure_fg, accepted_peaks
 
