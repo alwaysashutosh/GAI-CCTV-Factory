@@ -1,0 +1,12 @@
+# YOLO dataset configuration for Guardex AI Conveyor Monitoring
+# Populate data/dataset/ after annotating data/annotation_candidates/ in CVAT or Roboflow.
+
+path: ../data/dataset
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: jar
+  1: box
+  2: case

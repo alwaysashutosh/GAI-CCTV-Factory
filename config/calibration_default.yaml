@@ -1,0 +1,24 @@
+# Default calibration profile for VID_20261211_162938795.mp4 (808x1070)
+# Set calibrated: true ONLY after verifying physical belt width & segment length in centimetres.
+calibrated: false
+notes: >
+  Unverified physical scale. The image_points_px below correspond to the four visible
+  conveyor belt corners in VID_20261211_162938795.mp4 (808x1070). Measure the real-world
+  belt width (X) and visible belt segment length (Y) in centimetres, update world_points_cm,
+  and set calibrated: true to enable calibrated cm/s reporting.
+
+reference_resolution: [808, 1070]
+
+# Order: bottom-left, bottom-right, top-right, top-left
+image_points_px:
+  - [95, 1060]
+  - [355, 1060]
+  - [400, 265]
+  - [315, 265]
+
+# Placeholder physical coordinates (centimetres) — NOT active while calibrated: false
+world_points_cm:
+  - [0.0, 0.0]
+  - [25.0, 0.0]
+  - [25.0, 200.0]
+  - [0.0, 200.0]
