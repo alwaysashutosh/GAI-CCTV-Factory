@@ -52,3 +52,29 @@
 ### 3. Verification
 - `python main.py --phase 2`: Processed all 7/7 dataset images (`status=ok`, 4 saved artifacts each).
 - `python -m pytest -v`: **8 passed in 13.71s** (`tests/test_phase1_image_io.py`, `tests/test_phase2_preprocessing.py`).
+
+---
+
+## Phase 3 — Fruit Colour Masks (Completed)
+
+### 1. Implementation
+- Added configurable HSV and optional LAB thresholds in `src/config.py`:
+  - `APPLE_RED_HSV_RANGES`: two wrap-around red ranges `((0, 75, 45), (8, 255, 255))` and `((168, 75, 45), (179, 255, 255))`.
+  - `ORANGE_HSV_RANGES`: `((9, 85, 50), (26, 255, 255))`.
+  - `INCLUDE_GREEN_APPLE_MASK = False` (kept disabled for the initial two-colour baseline per guide) and `USE_LAB_REFINEMENT = False` (configurable cue).
+- Implemented `src/segmentation.py` (`build_range_mask`, `create_colour_masks`, `render_mask_overlay`, `save_segmentation_masks`).
+- Added `--phase 3` in `main.py`, saving `outputs/masks/apple_mask_*.png`, `outputs/masks/orange_mask_*.png`, `outputs/masks/combined_mask_*.png`, `outputs/intermediate/phase3_masks/*_mask_overlay.png`, and `outputs/reports/phase3_segmentation_summary.csv`.
+
+### 2. Visual Observations & Documented Limitations
+- **Simple scenes (`1.png`, `2.png`, `5.png`)**:
+  - `1.png`: Red apples (`10.90%`) and oranges (`28.33%`) are covered well, with minor warm shadow bleeding between adjacent fruits. Green apples are excluded as expected by the two-colour baseline.
+  - `2.png`: All 8 red apples (`37.68%`) and 8 oranges (`35.08%`) are cleanly separated from the white background; yellowish patches near apple stems fall into the orange hue range (`H=9..26`), creating interior holes in the red apple mask.
+  - `5.png`: Black wood background (`V <= 35`) is completely excluded (`0` false positives); red apples and oranges are isolated, while green apples await the green-apple rule.
+- **Background false positives & hue overlap (`3.png`, `4.png`, `6.png`, `7.jpg`)**:
+  - `3.png` & `6.png`: Yellow skin on bi-color apples and yellow apples overlaps `ORANGE_HSV_RANGES` (`H=9..26`), fragmenting bi-color apples across both masks.
+  - `4.png`: Warm wooden crate edges produce false positives in the orange mask.
+  - `7.jpg`: Warm wicker basket, patterned tablecloth, and deep orange shadows shifting toward red cause `93.09%` combined foreground coverage (heavy background false positives).
+
+### 3. Verification
+- `python main.py --phase 3`: Generated masks and overlays for all 7/7 dataset images.
+- `python -m pytest -v`: **11 passed in 12.31s** (`tests/test_phase1_image_io.py`, `tests/test_phase2_preprocessing.py`, `tests/test_phase3_segmentation.py`).
