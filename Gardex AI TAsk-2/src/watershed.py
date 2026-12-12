@@ -136,7 +136,6 @@ def find_fruit_center_markers(
 
     for px, py, _ in accepted_peaks:
         cv2.circle(sure_fg, (px, py), seed_radius_px, 255, -1)
-    sure_fg = cv2.bitwise_and(sure_fg, binary_mask)
 
     # Guarantee any qualifying component with zero peaks still receives its max-distance center seed.
     for lbl in range(1, num_cc):
@@ -151,7 +150,6 @@ def find_fruit_center_markers(
         if rad > 0.0:
             cv2.circle(sure_fg, (int(px), int(py)), max(2, min(seed_radius_px, int(rad))), 255, -1)
             accepted_peaks.append((int(px), int(py), rad))
-    sure_fg = cv2.bitwise_and(sure_fg, binary_mask)
     return sure_fg, accepted_peaks
 
 
@@ -197,20 +195,22 @@ def run_watershed_on_mask(
             peak_centers=[],
         )
 
-    distance_map = compute_distance_transform(bin_u8)
+    filled_u8 = fill_small_interior_holes(bin_u8)
+    distance_map = compute_distance_transform(filled_u8)
     sure_fg, peak_centers = find_fruit_center_markers(
-        bin_u8,
+        filled_u8,
         distance_map,
         min_component_area=eff_min,
         rel_dist_threshold=rel_dist_threshold,
         min_peak_dist_px=min_peak_dist_px,
         peak_separation_factor=peak_separation_factor,
     )
+    sure_fg = cv2.bitwise_and(sure_fg, filled_u8)
 
     bg_k = cv2.getStructuringElement(
         cv2.MORPH_ELLIPSE, (WATERSHED_BG_DILATE_KERNEL, WATERSHED_BG_DILATE_KERNEL)
     )
-    sure_bg = cv2.dilate(bin_u8, bg_k, iterations=WATERSHED_BG_DILATE_ITERATIONS)
+    sure_bg = cv2.dilate(filled_u8, bg_k, iterations=WATERSHED_BG_DILATE_ITERATIONS)
     unknown = cv2.subtract(sure_bg, sure_fg)
 
     num_markers, markers = cv2.connectedComponents((sure_fg > 0).astype(np.uint8))
@@ -241,19 +241,19 @@ def run_watershed_on_mask(
     for label_id in range(2, num_markers + 1):
         # Constrain region to original cleaned mask pixels to prevent dilation spillover.
         region_mask = np.where((ws_markers == label_id) & (bin_u8 > 0), 255, 0).astype(np.uint8)
-        if not np.any(region_mask > 0):
+        pixel_area = float(np.count_nonzero(region_mask))
+        if pixel_area == 0.0:
             continue
         raw_regions += 1
         contours, _ = cv2.findContours(region_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if not contours:
             continue
         largest = max(contours, key=cv2.contourArea)
-        area = float(cv2.contourArea(largest))
-        if area < eff_min or area > eff_max:
+        if pixel_area < eff_min or pixel_area > eff_max:
             continue
         perimeter = float(cv2.arcLength(largest, closed=True))
-        bbox = cv2.boundingRect(largest)
-        region_entries.append((bbox, largest, area, perimeter))
+        bbox = cv2.boundingRect(region_mask)
+        region_entries.append((bbox, largest, pixel_area, perimeter))
 
     region_entries.sort(key=lambda item: (item[0][1], item[0][0]))
 
