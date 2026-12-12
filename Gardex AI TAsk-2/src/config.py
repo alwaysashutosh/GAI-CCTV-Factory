@@ -149,3 +149,8 @@ DETECTION_SUMMARY_CSV = REPORTS_DIR / "detection_summary.csv"
 DETECTION_SUMMARY_JSON = REPORTS_DIR / "detection_summary.json"
 DETECTION_FEATURES_CSV = REPORTS_DIR / "detection_features.csv"
 
+# Phase 10: Evaluation outputs
+EVALUATION_RESULTS_CSV = REPORTS_DIR / "evaluation_results.csv"
+EVALUATION_SUMMARY_JSON = REPORTS_DIR / "evaluation_summary.json"
+FRUITS360_EVAL_CSV = REPORTS_DIR / "fruits360_evaluation.csv"
+

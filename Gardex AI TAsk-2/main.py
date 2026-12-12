@@ -35,6 +35,7 @@ from src.detection import (
     extract_candidate_regions,
     run_detection_pipeline,
 )
+from src.evaluation import evaluate_fruits360_varieties, evaluate_mixed_dataset
 from src.features import export_features_csv, extract_features_for_candidates
 from src.image_io import inspect_directory, inspect_image, list_image_files
 from src.preprocessing import preprocess_image, save_preprocessing_visualizations
@@ -483,8 +484,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--phase",
         type=int,
         default=9,
-        choices=[1, 2, 3, 4, 5, 6, 7, 8, 9],
-        help="Pipeline phase to run (1-8 intermediate phases, 9=full detection pipeline [default]).",
+        choices=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        help="Pipeline phase to run (1-8 intermediate phases, 9=full detection [default], 10=evaluation).",
     )
     parser.add_argument(
         "--input",
@@ -617,6 +618,24 @@ def main() -> None:
         print(summary_df.to_string(index=False))
         if not det_df.empty:
             print(f"\nTotal accepted detections: {len(det_df)}")
+    elif args.phase == 10:
+        eval_df, summary = evaluate_mixed_dataset(
+            include_green_apples=args.include_green or INCLUDE_GREEN_APPLE_MASK,
+        )
+        print("=== Phase 10: Mixed Dataset Count Evaluation ===")
+        print(eval_df.drop(columns=["notes"]).to_string(index=False))
+        print(
+            f"\nOverall MAE -> apple: {summary['overall_apple_mae']}, "
+            f"orange: {summary['overall_orange_mae']}, total: {summary['overall_total_mae']} | "
+            f"Mean count accuracy: {summary['overall_mean_count_accuracy_pct']}% | "
+            f"Mean time: {summary['mean_processing_time_ms']} ms/image"
+        )
+        f360_eval = evaluate_fruits360_varieties(
+            include_green_apple_rule=args.include_green or INCLUDE_GREEN_APPLE_MASK,
+        )
+        if not f360_eval.empty:
+            print("\n=== Phase 10: Fruits-360 Isolated Classification Check ===")
+            print(f360_eval.to_string(index=False))
 
 
 if __name__ == "__main__":
