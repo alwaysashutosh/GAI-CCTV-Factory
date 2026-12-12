@@ -67,3 +67,16 @@ ORANGE_LAB_RANGE: tuple[tuple[int, int, int], tuple[int, int, int]] = (
 
 SEGMENTATION_INTERMEDIATE_DIR = INTERMEDIATE_DIR / "phase3_masks"
 
+# Phase 4: Morphological cleaning parameters (kernel sizes scale with min(height, width))
+# Elliptical kernels preserve circular fruit contours better than rectangular kernels.
+MORPH_KERNEL_SHAPE = "ellipse"
+MORPH_OPEN_MIN_SIDE_RATIO = 0.007
+MORPH_OPEN_MIN_KERNEL = 3
+MORPH_OPEN_MAX_KERNEL = 9
+MORPH_CLOSE_MIN_SIDE_RATIO = 0.012
+MORPH_CLOSE_MIN_KERNEL = 5
+MORPH_CLOSE_MAX_KERNEL = 13
+MORPH_OPEN_ITERATIONS = 1
+MORPH_CLOSE_ITERATIONS = 1
+MORPHOLOGY_INTERMEDIATE_DIR = INTERMEDIATE_DIR / "phase4_morphology"
+

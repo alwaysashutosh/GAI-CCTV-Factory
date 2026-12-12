@@ -25,7 +25,13 @@ from src.config import (
 )
 from src.image_io import inspect_directory, inspect_image, list_image_files
 from src.preprocessing import preprocess_image, save_preprocessing_visualizations
-from src.segmentation import create_colour_masks, save_segmentation_masks
+from src.segmentation import (
+    clean_segmentation_masks,
+    count_mask_components,
+    create_colour_masks,
+    save_morphology_comparison,
+    save_segmentation_masks,
+)
 from src.visualization import save_sample_grid
 
 
@@ -193,16 +199,65 @@ def run_phase3_segmentation(
     return df
 
 
+def run_phase4_morphology(
+    input_dir: Path = DATASET_DIR,
+    summary_csv_path: Path = REPORTS_DIR / "phase4_morphology_summary.csv",
+    recursive: bool = True,
+) -> pd.DataFrame:
+    """Run Phase 4 morphological mask cleaning and save before-and-after comparisons."""
+    files = list_image_files(input_dir, recursive=recursive)
+    rows: list[dict[str, object]] = []
+    for img_path in files:
+        rel_stem = (
+            img_path.relative_to(input_dir).with_suffix("").as_posix().replace("/", "_")
+            if input_dir.is_dir()
+            else img_path.stem
+        )
+        prep = preprocess_image(img_path)
+        raw_masks = create_colour_masks(prep)
+        cleaned = clean_segmentation_masks(raw_masks)
+        save_morphology_comparison(raw_masks, cleaned, stem=rel_stem)
+
+        raw_a_cc, raw_a_tiny = count_mask_components(raw_masks.apple_mask)
+        cln_a_cc, cln_a_tiny = count_mask_components(cleaned.apple_mask)
+        raw_o_cc, raw_o_tiny = count_mask_components(raw_masks.orange_mask)
+        cln_o_cc, cln_o_tiny = count_mask_components(cleaned.orange_mask)
+
+        rows.append(
+            {
+                "filename": img_path.name,
+                "relative_path": img_path.relative_to(input_dir).as_posix()
+                if input_dir.is_dir()
+                else img_path.name,
+                "open_kernel": cleaned.open_kernel_size,
+                "close_kernel": cleaned.close_kernel_size,
+                "raw_apple_cc": raw_a_cc,
+                "raw_apple_tiny": raw_a_tiny,
+                "clean_apple_cc": cln_a_cc,
+                "clean_apple_tiny": cln_a_tiny,
+                "raw_orange_cc": raw_o_cc,
+                "raw_orange_tiny": raw_o_tiny,
+                "clean_orange_cc": cln_o_cc,
+                "clean_orange_tiny": cln_o_tiny,
+            }
+        )
+
+    df = pd.DataFrame(rows)
+    summary_csv_path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(summary_csv_path, index=False)
+    return df
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Classical Computer Vision Fruit Detection (Phases 1-3)"
+        description="Classical Computer Vision Fruit Detection (Phases 1-4)"
     )
     parser.add_argument(
         "--phase",
         type=int,
         default=1,
-        choices=[1, 2, 3],
-        help="Pipeline phase to run (1=inspection, 2=preprocessing, 3=colour masks).",
+        choices=[1, 2, 3, 4],
+        help="Pipeline phase to run (1=inspection, 2=preprocessing, 3=colour masks, 4=morphology).",
     )
     parser.add_argument(
         "--input",
@@ -268,6 +323,12 @@ def main() -> None:
         seg_df = run_phase3_segmentation(input_dir=input_path, recursive=recursive)
         print("=== Phase 3: Colour Mask Segmentation Summary ===")
         print(seg_df.to_string(index=False))
+    elif args.phase == 4:
+        input_path = args.input if args.input is not None else DATASET_DIR
+        recursive = True if args.input is None else args.recursive
+        morph_df = run_phase4_morphology(input_dir=input_path, recursive=recursive)
+        print("=== Phase 4: Morphological Mask Cleaning Summary ===")
+        print(morph_df.to_string(index=False))
 
 
 if __name__ == "__main__":
