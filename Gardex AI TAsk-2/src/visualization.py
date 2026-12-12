@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Sequence
+from typing import TYPE_CHECKING, Sequence
 
 import cv2
 import matplotlib
@@ -11,6 +11,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+if TYPE_CHECKING:
+    from src.detection import CandidateRegion
 
 
 def save_sample_grid(
@@ -70,3 +73,54 @@ def save_sample_grid(
     fig.savefig(out_file, dpi=150, bbox_inches="tight")
     plt.close(fig)
     return out_file
+
+
+def draw_contour_candidates(
+    bgr_image: np.ndarray,
+    candidates: Sequence["CandidateRegion"],
+    output_path: str | Path | None = None,
+) -> np.ndarray:
+    """Draw candidate contours, bounding boxes, centroids, and ID/area/circularity labels."""
+    canvas = bgr_image.copy()
+    palette = {
+        "apple_mask": (0, 0, 255),     # Red in BGR
+        "orange_mask": (0, 165, 255),  # Orange in BGR
+    }
+    for cand in candidates:
+        color = palette.get(cand.source_mask, (255, 0, 255))
+        cv2.drawContours(canvas, [cand.contour], -1, color, 2)
+        x, y, w, h = cand.bbox
+        cv2.rectangle(canvas, (x, y), (x + w, y + h), color, 2)
+
+        cx, cy = int(round(cand.centroid[0])), int(round(cand.centroid[1]))
+        cv2.circle(canvas, (cx, cy), 4, (255, 255, 0), -1)
+
+        prefix = "A" if cand.source_mask == "apple_mask" else "O"
+        label = f"#{cand.candidate_id}({prefix}) A={int(round(cand.area))} C={cand.circularity:.2f}"
+        label_y = max(18, y - 6)
+        cv2.putText(
+            canvas,
+            label,
+            (x, label_y),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.48,
+            (0, 0, 0),
+            3,
+            cv2.LINE_AA,
+        )
+        cv2.putText(
+            canvas,
+            label,
+            (x, label_y),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.48,
+            (255, 255, 255),
+            1,
+            cv2.LINE_AA,
+        )
+
+    if output_path is not None:
+        out_file = Path(output_path)
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(out_file), canvas)
+    return canvas

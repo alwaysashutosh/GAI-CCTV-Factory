@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.config import (
+    CONTOUR_INTERMEDIATE_DIR,
     DATASET_DIR,
     DATASET_SUMMARY_CSV,
     FRUITS360_APPLE_DIR,
@@ -23,6 +24,7 @@ from src.config import (
     PREPROCESS_INTERMEDIATE_DIR,
     REPORTS_DIR,
 )
+from src.detection import candidates_to_records, extract_candidate_regions
 from src.image_io import inspect_directory, inspect_image, list_image_files
 from src.preprocessing import preprocess_image, save_preprocessing_visualizations
 from src.segmentation import (
@@ -32,7 +34,7 @@ from src.segmentation import (
     save_morphology_comparison,
     save_segmentation_masks,
 )
-from src.visualization import save_sample_grid
+from src.visualization import draw_contour_candidates, save_sample_grid
 
 
 def run_phase1_inspection(
@@ -248,16 +250,66 @@ def run_phase4_morphology(
     return df
 
 
+def run_phase5_contours(
+    input_dir: Path = DATASET_DIR,
+    debug_dir: Path = CONTOUR_INTERMEDIATE_DIR,
+    summary_csv_path: Path = REPORTS_DIR / "phase5_contour_summary.csv",
+    candidates_csv_path: Path = REPORTS_DIR / "phase5_candidates.csv",
+    recursive: bool = True,
+) -> pd.DataFrame:
+    """Run Phase 5 contour/component extraction on cleaned masks and save debug images & CSVs."""
+    files = list_image_files(input_dir, recursive=recursive)
+    summary_rows: list[dict[str, object]] = []
+    all_candidate_rows: list[dict[str, object]] = []
+
+    for img_path in files:
+        rel_path = (
+            img_path.relative_to(input_dir).as_posix() if input_dir.is_dir() else img_path.name
+        )
+        rel_stem = (
+            img_path.relative_to(input_dir).with_suffix("").as_posix().replace("/", "_")
+            if input_dir.is_dir()
+            else img_path.stem
+        )
+        prep = preprocess_image(img_path)
+        raw_masks = create_colour_masks(prep)
+        cleaned = clean_segmentation_masks(raw_masks)
+        candidates, stats = extract_candidate_regions(cleaned)
+
+        draw_contour_candidates(
+            prep.resized_bgr,
+            candidates,
+            output_path=debug_dir / f"{rel_stem}_contours.png",
+        )
+        all_candidate_rows.extend(candidates_to_records(candidates, image_name=rel_path))
+        summary_rows.append(
+            {
+                "filename": img_path.name,
+                "relative_path": rel_path,
+                **stats,
+                "total_candidates": len(candidates),
+            }
+        )
+
+    summary_df = pd.DataFrame(summary_rows)
+    summary_csv_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_df.to_csv(summary_csv_path, index=False)
+
+    candidates_df = pd.DataFrame(all_candidate_rows)
+    candidates_df.to_csv(candidates_csv_path, index=False)
+    return summary_df
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Classical Computer Vision Fruit Detection (Phases 1-4)"
+        description="Classical Computer Vision Fruit Detection (Phases 1-5)"
     )
     parser.add_argument(
         "--phase",
         type=int,
         default=1,
-        choices=[1, 2, 3, 4],
-        help="Pipeline phase to run (1=inspection, 2=preprocessing, 3=colour masks, 4=morphology).",
+        choices=[1, 2, 3, 4, 5],
+        help="Pipeline phase to run (1=inspection, 2=preprocessing, 3=colour masks, 4=morphology, 5=contours).",
     )
     parser.add_argument(
         "--input",
@@ -329,6 +381,12 @@ def main() -> None:
         morph_df = run_phase4_morphology(input_dir=input_path, recursive=recursive)
         print("=== Phase 4: Morphological Mask Cleaning Summary ===")
         print(morph_df.to_string(index=False))
+    elif args.phase == 5:
+        input_path = args.input if args.input is not None else DATASET_DIR
+        recursive = True if args.input is None else args.recursive
+        cnt_df = run_phase5_contours(input_dir=input_path, recursive=recursive)
+        print("=== Phase 5: Contour & Candidate Summary ===")
+        print(cnt_df.to_string(index=False))
 
 
 if __name__ == "__main__":

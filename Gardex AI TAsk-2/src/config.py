@@ -80,3 +80,10 @@ MORPH_OPEN_ITERATIONS = 1
 MORPH_CLOSE_ITERATIONS = 1
 MORPHOLOGY_INTERMEDIATE_DIR = INTERMEDIATE_DIR / "phase4_morphology"
 
+# Phase 5: Contour & connected-component filtering limits
+# Area limits scale with image area so tiny speckles are removed while merged clusters remain for watershed.
+MIN_CONTOUR_AREA_PX = 350
+MIN_CONTOUR_AREA_RATIO = 0.001
+MAX_CONTOUR_AREA_RATIO = 0.85
+CONTOUR_INTERMEDIATE_DIR = INTERMEDIATE_DIR / "phase5_contours"
+
