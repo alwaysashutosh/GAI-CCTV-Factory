@@ -23,6 +23,7 @@ from src.config import (
     MIXED_IMAGES_DIR,
     PREPROCESS_INTERMEDIATE_DIR,
     REPORTS_DIR,
+    WATERSHED_INTERMEDIATE_DIR,
 )
 from src.detection import candidates_to_records, extract_candidate_regions
 from src.image_io import inspect_directory, inspect_image, list_image_files
@@ -35,6 +36,7 @@ from src.segmentation import (
     save_segmentation_masks,
 )
 from src.visualization import draw_contour_candidates, save_sample_grid
+from src.watershed import save_watershed_debug_visualizations, segment_watershed_candidates
 
 
 def run_phase1_inspection(
@@ -300,16 +302,79 @@ def run_phase5_contours(
     return summary_df
 
 
+def run_phase6_watershed(
+    input_dir: Path = DATASET_DIR,
+    debug_dir: Path = WATERSHED_INTERMEDIATE_DIR,
+    summary_csv_path: Path = REPORTS_DIR / "phase6_watershed_summary.csv",
+    candidates_csv_path: Path = REPORTS_DIR / "phase6_watershed_candidates.csv",
+    recursive: bool = True,
+) -> pd.DataFrame:
+    """Run Phase 6 watershed separation on class masks (and evaluate combined mask)."""
+    files = list_image_files(input_dir, recursive=recursive)
+    summary_rows: list[dict[str, object]] = []
+    candidate_rows: list[dict[str, object]] = []
+
+    for img_path in files:
+        rel_path = (
+            img_path.relative_to(input_dir).as_posix() if input_dir.is_dir() else img_path.name
+        )
+        rel_stem = (
+            img_path.relative_to(input_dir).with_suffix("").as_posix().replace("/", "_")
+            if input_dir.is_dir()
+            else img_path.stem
+        )
+        prep = preprocess_image(img_path)
+        raw_masks = create_colour_masks(prep)
+        cleaned = clean_segmentation_masks(raw_masks)
+        _, contour_stats = extract_candidate_regions(cleaned)
+        ws_candidates, ws_results = segment_watershed_candidates(
+            prep, cleaned, include_combined=True
+        )
+
+        for key in ("apple_mask", "orange_mask", "combined_mask"):
+            save_watershed_debug_visualizations(
+                prep.resized_bgr,
+                ws_results[key],
+                stem=rel_stem,
+                output_dir=debug_dir,
+            )
+
+        candidate_rows.extend(candidates_to_records(ws_candidates, image_name=rel_path))
+        apple_ws = ws_results["apple_mask"]
+        orange_ws = ws_results["orange_mask"]
+        combined_ws = ws_results["combined_mask"]
+        summary_rows.append(
+            {
+                "filename": img_path.name,
+                "relative_path": rel_path,
+                "contour_apple": contour_stats["accepted_apple_candidates"],
+                "ws_apple": len(apple_ws.candidates),
+                "contour_orange": contour_stats["accepted_orange_candidates"],
+                "ws_orange": len(orange_ws.candidates),
+                "ws_separate_total": len(ws_candidates),
+                "ws_combined_total": len(combined_ws.candidates),
+            }
+        )
+
+    summary_df = pd.DataFrame(summary_rows)
+    summary_csv_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_df.to_csv(summary_csv_path, index=False)
+
+    candidates_df = pd.DataFrame(candidate_rows)
+    candidates_df.to_csv(candidates_csv_path, index=False)
+    return summary_df
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Classical Computer Vision Fruit Detection (Phases 1-5)"
+        description="Classical Computer Vision Fruit Detection (Phases 1-6)"
     )
     parser.add_argument(
         "--phase",
         type=int,
         default=1,
-        choices=[1, 2, 3, 4, 5],
-        help="Pipeline phase to run (1=inspection, 2=preprocessing, 3=colour masks, 4=morphology, 5=contours).",
+        choices=[1, 2, 3, 4, 5, 6],
+        help="Pipeline phase to run (1=inspection, 2=preprocessing, 3=colour masks, 4=morphology, 5=contours, 6=watershed).",
     )
     parser.add_argument(
         "--input",
@@ -387,6 +452,12 @@ def main() -> None:
         cnt_df = run_phase5_contours(input_dir=input_path, recursive=recursive)
         print("=== Phase 5: Contour & Candidate Summary ===")
         print(cnt_df.to_string(index=False))
+    elif args.phase == 6:
+        input_path = args.input if args.input is not None else DATASET_DIR
+        recursive = True if args.input is None else args.recursive
+        ws_df = run_phase6_watershed(input_dir=input_path, recursive=recursive)
+        print("=== Phase 6: Watershed Separation Summary ===")
+        print(ws_df.to_string(index=False))
 
 
 if __name__ == "__main__":
