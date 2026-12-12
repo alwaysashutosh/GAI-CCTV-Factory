@@ -203,3 +203,35 @@
 ### 3. Verification
 - `python main.py --phase 8`: Classified all **185** candidates across 7/7 mixed dataset images.
 - `python -m pytest -v`: **26 passed in 9.06s** (`tests/test_phase1_image_io.py` through `tests/test_phase8_classification.py`).
+
+---
+
+## Phase 9 — Complete Detection Pipeline (Completed)
+
+### 1. Implementation
+- Added reconciliation, filtering, and reporting config thresholds in `src/config.py` (`MIN_DETECTION_AREA_RATIO = 0.004`, `MAX_DETECTION_AREA_RATIO = 0.50`, `DUPLICATE_IOU_THRESHOLD = 0.35`, `DUPLICATE_CONTAINMENT_THRESHOLD = 0.65`, `FRAGMENT_CONTAINMENT_THRESHOLD = 0.45`, `FRAGMENT_IOU_THRESHOLD = 0.25`).
+- Implemented end-to-end orchestration in `src/detection.py`:
+  - `FruitDetection`, `ImageDetectionResult`, `_bbox_iou_and_containment()`, `_scale_bbox_to_original()`.
+  - `reconcile_and_filter_detections()`: excludes `unknown` and out-of-range detections, prevents cross-mask double counting and same-class watershed over-splits, sorts top-to-bottom/left-to-right, assigns stable labels (`Apple 1`, `Orange 1`, ...), and maps boxes/areas back to original image pixels.
+  - `detect_fruits_in_image()` and `run_detection_pipeline()` supporting both single-image and directory CLI execution.
+- Added `draw_final_detections()` in `src/visualization.py` drawing class-colored bounding boxes, labels, confidence scores, and count banner on an unmodified copy of `original_bgr`.
+- Updated `main.py` so `--phase 9` is the default (`python main.py --input <file_or_dir> --output outputs/annotated`), exporting `detections.csv`, `detections.json`, `detection_summary.csv`, `detection_summary.json`, and `detection_features.csv`.
+
+### 2. End-to-End Pipeline Results (`dataset/`)
+| Image | Split | Pred Apple | Pred Orange | Pred Unknown | Pred Total | GT (Apple / Orange / Total) | Time (ms) |
+|---|---|---|---|---|---|---|---|
+| `input/1.png` | `input` | 2 | 6 | 2 | 8 | 5 (2 red, 3 green) / 6 / 11 | 457.45 |
+| `input/2.png` | `input` | 9 | 8 | 8 | 17 | 8 / 8 / 16 | 369.73 |
+| `input/5.png` | `input` | 2 | 2 | 5 | 4 | 5 (3 red/bi-color, 2 green) / 2 / 7 | 241.55 |
+| `validation/3.png` | `validation` | 6 | 16 | 15 | 22 | 10 / 13 / 23 | 328.38 |
+| `validation/6.png` | `validation` | 9 | 10 | 10 | 19 | 32 / 0 / 32 | 196.69 |
+| `test/4.png` | `test` | 5 | 4 | 11 | 9 | 14 / 5 / 19 (visible) | 377.27 |
+| `test/7.jpg` | `test` | 1 | 4 | 22 | 5 | 3 / 5 / 8 (visible) | 1131.52 |
+
+- **Strong baseline cases (`1.png`, `2.png`, `5.png`)**: `1.png` detects `2/2` red apples and `6/6` oranges with zero duplicate boxes; `2.png` detects `8/8` touching oranges and `9` apple boxes (`7/8` apples 1-to-1, 1 stem-pit split); `5.png` detects `2/2` red apples and `2/2` oranges while filtering all yellow fragments as `unknown`.
+- **Failure cases (`3.png`, `6.png`, `4.png`, `7.jpg`)**: Bi-color/yellow apples (`3.png`, `6.png`) trigger `Orange` detections on yellow skin; green apples are excluded by the two-colour baseline (`1.png`, `5.png`, `6.png`, `4.png`, `7.jpg`); warm wooden crate (`4.png`) and sunlit wicker basket (`7.jpg`) merge warm background regions with fruits.
+
+### 3. Verification
+- `python main.py --input dataset --output outputs/annotated --recursive`: Annotated all **7/7** images (`84` total accepted detections) and wrote CSV/JSON reports.
+- `python main.py --input dataset/input/1.png --output outputs/annotated/single_check --reports-dir outputs/reports/single_check`: Single-image mode succeeded (`2` apples, `6` oranges, `8` total in `435.69 ms`).
+- `python -m pytest -v`: **31 passed in 8.75s** (`tests/test_phase1_image_io.py` through `tests/test_phase9_pipeline.py`).
