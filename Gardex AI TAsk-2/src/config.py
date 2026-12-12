@@ -131,3 +131,21 @@ CLASSIFY_GREEN_MAX_LAB_A = 126.0
 
 CLASSIFICATION_REPORT_CSV = REPORTS_DIR / "phase8_classification.csv"
 
+# Phase 9: End-to-end detection reconciliation, filtering, and reporting
+# Reject tiny slivers (<0.4% image area) and giant background floods (>50% image area).
+MIN_DETECTION_AREA_RATIO = 0.004
+MAX_DETECTION_AREA_RATIO = 0.50
+# Overlap/IoU thresholds to prevent double counting across masks and watershed fragments.
+DUPLICATE_IOU_THRESHOLD = 0.35
+DUPLICATE_CONTAINMENT_THRESHOLD = 0.65
+FRAGMENT_CONTAINMENT_THRESHOLD = 0.45
+FRAGMENT_IOU_THRESHOLD = 0.25
+FRAGMENT_MIN_CIRCULARITY = 0.60
+FRAGMENT_MAX_AREA_RATIO = 0.55
+
+DETECTIONS_CSV = REPORTS_DIR / "detections.csv"
+DETECTIONS_JSON = REPORTS_DIR / "detections.json"
+DETECTION_SUMMARY_CSV = REPORTS_DIR / "detection_summary.csv"
+DETECTION_SUMMARY_JSON = REPORTS_DIR / "detection_summary.json"
+DETECTION_FEATURES_CSV = REPORTS_DIR / "detection_features.csv"
+
