@@ -29,9 +29,10 @@ def run_phase1_inspection(
     ground_truth_path: Path = GROUND_TRUTH_CSV,
     summary_csv_path: Path = DATASET_SUMMARY_CSV,
     sample_grid_path: Path = INTERMEDIATE_DIR / "phase1_mixed_samples.png",
+    recursive: bool = False,
 ) -> pd.DataFrame:
     """Inspect input images, merge ground truth if available, and save reports and sample grid."""
-    records = inspect_directory(input_dir, root_dir=input_dir)
+    records = inspect_directory(input_dir, root_dir=input_dir, recursive=recursive)
     df = pd.DataFrame(records)
 
     if ground_truth_path.exists():
@@ -41,7 +42,7 @@ def run_phase1_inspection(
     summary_csv_path.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(summary_csv_path, index=False)
 
-    image_paths = list_image_files(input_dir)
+    image_paths = list_image_files(input_dir, recursive=recursive)
     if image_paths:
         titles = [
             f"{p.name} ({'OK' if r['readable'] else 'UNREADABLE'})"
@@ -106,13 +107,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=MIXED_IMAGES_DIR,
         help="Directory of input images to inspect.",
     )
+    parser.add_argument(
+        "--recursive",
+        action="store_true",
+        help="Recursively search subdirectories under --input.",
+    )
     return parser
 
 
 def main() -> None:
     args = build_parser().parse_args()
     if args.phase == 1:
-        mixed_df = run_phase1_inspection(input_dir=args.input)
+        mixed_df = run_phase1_inspection(input_dir=args.input, recursive=args.recursive)
         print("=== Phase 1: Mixed Input Image Inspection ===")
         print(mixed_df.to_string(index=False))
 

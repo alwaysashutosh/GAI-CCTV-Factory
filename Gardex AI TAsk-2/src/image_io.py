@@ -94,11 +94,21 @@ def inspect_image(path: str | Path, root_dir: str | Path | None = None) -> Image
     size_bytes = file_path.stat().st_size
     raw = cv2.imread(str(file_path), cv2.IMREAD_UNCHANGED)
     if raw is None or raw.size == 0:
-        reason = (
-            f"Unsupported by OpenCV {cv2.__version__} imread ({ext})"
-            if ext not in SUPPORTED_IMAGE_EXTENSIONS
-            else "Failed to decode or empty image"
-        )
+        header = b""
+        try:
+            with file_path.open("rb") as fh:
+                header = fh.read(16)
+        except OSError:
+            pass
+
+        if b"ftypavif" in header or ext not in SUPPORTED_IMAGE_EXTENSIONS:
+            reason = (
+                f"AVIF container bytes detected (extension {ext}); unsupported by OpenCV {cv2.__version__} imread"
+                if b"ftypavif" in header
+                else f"Unsupported by OpenCV {cv2.__version__} imread ({ext})"
+            )
+        else:
+            reason = "Failed to decode or empty image"
         return ImageMetadata(
             filename=file_path.name,
             relative_path=rel_path,

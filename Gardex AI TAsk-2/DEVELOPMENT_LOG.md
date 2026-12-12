@@ -18,11 +18,11 @@
 | `3.png` | `validation` | Yes | 930 x 682 | 4 (BGRA) | 10 / 13 / 23 |
 | `4.png` | `test` | Yes | 947 x 723 | 4 (BGRA) | 14 / 5 / 19 (visible; heavy overlap) |
 | `5.png` | `input` | Yes | 892 x 715 | 4 (BGRA) | 5 / 2 / 7 (+1 edge sliver) |
-| `6.avif` | `validation` | No (`cv2.imread`) | 475 x 740 (via `ffmpeg`) | 3 | 32 / 0 / 32 (apples only, ~9 border-cropped) |
+| `6.avif` -> `6.png` | `validation` | Yes (decoded PNG in `dataset/validation/6.png`; original `Images-Input/mixed/6.png` still has AVIF container bytes) | 475 x 740 | 3 (BGR) | 32 / 0 / 32 (apples only, ~9 border-cropped) |
 | `7.jpg` | `test` | Yes | 2592 x 3456 | 3 (BGR) | 3 / 5 / 8 (visible; occluded slivers) |
 
 ### 3. Conditions That Will Challenge Segmentation & Classification
-1. **AVIF format (`6.avif`)**: OpenCV 4.8.1 `cv2.imread` and Pillow 9.5.0 cannot decode `.avif` natively (verified `readable=False` in `dataset_summary.csv`).
+1. **AVIF container bytes inside renamed `Images-Input/mixed/6.png`**: Renaming `.avif` to `.png` kept the `ftypavif` header, so `cv2.imread` cannot open `Images-Input/mixed/6.png` directly. `src/image_io.py` detects `ftypavif` headers and reports a clear error, while `dataset/validation/6.png` holds a genuine PNG copy decoded via `ffmpeg` (leaving the original user file untouched).
 2. **4-channel PNGs (`1.png`–`5.png`)**: `cv2.imread(..., IMREAD_UNCHANGED)` reports 4 channels; `load_bgr_image()` uses `cv2.IMREAD_COLOR` to normalize to 3-channel BGR.
 3. **Green & yellow/bi-color apples (`1.png`, `3.png`, `4.png`, `5.png`, `6.avif`, `7.jpg`)**: Initial red-only HSV rules will miss green and yellow apples unless green/yellow apple ranges are added carefully after the baseline.
 4. **Touching & packed fruits (`2.png`, `3.png`, `4.png`, `6.avif`)**: Require distance transform + watershed separation.
@@ -30,5 +30,5 @@
 6. **High resolution (`7.jpg` at 2592x3456)**: Requires aspect-preserving resizing in Phase 2 so morphology kernels and area thresholds behave consistently.
 
 ### 4. Verification
-- `python main.py --phase 1`: Generated `outputs/reports/dataset_summary.csv`, `outputs/reports/fruits360_summary.csv`, `outputs/intermediate/phase1_mixed_samples.png`, and `outputs/intermediate/phase1_fruits360_samples.png`.
-- `python -m pytest -v`: **4 passed in 18.53s** (`tests/test_phase1_image_io.py`).
+- `python main.py --phase 1 --input dataset --recursive`: All 7 split images in `dataset/` (`input`, `validation`, `test`) are readable; generated `outputs/reports/dataset_summary.csv`, `outputs/reports/fruits360_summary.csv`, `outputs/intermediate/phase1_mixed_samples.png`, and `outputs/intermediate/phase1_fruits360_samples.png`.
+- `python -m pytest -v`: **4 passed in 21.66s** (`tests/test_phase1_image_io.py`).

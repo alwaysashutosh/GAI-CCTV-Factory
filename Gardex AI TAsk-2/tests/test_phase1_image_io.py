@@ -42,7 +42,13 @@ def test_inspect_image_valid_and_unsupported(tmp_path: Path) -> None:
     meta_bad = inspect_image(avif_path, root_dir=tmp_path)
     assert meta_bad.readable is False
     assert meta_bad.width is None
-    assert "Unsupported" in meta_bad.error_reason
+    assert "AVIF" in meta_bad.error_reason
+
+    renamed_avif = tmp_path / "renamed.png"
+    renamed_avif.write_bytes(b"\x00\x00\x00\x1cftypavif")
+    meta_renamed = inspect_image(renamed_avif, root_dir=tmp_path)
+    assert meta_renamed.readable is False
+    assert "AVIF container bytes" in meta_renamed.error_reason
 
 
 def test_list_and_inspect_directory_and_sample_grid(tmp_path: Path) -> None:
