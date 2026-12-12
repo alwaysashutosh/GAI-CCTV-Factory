@@ -121,3 +121,32 @@
 ### 3. Verification
 - `python main.py --phase 5`: Processed all 7/7 dataset images and exported 90 structured candidate records.
 - `python -m pytest -v`: **17 passed in 11.02s** (`tests/test_phase1_image_io.py` through `tests/test_phase5_contours.py`).
+
+---
+
+## Phase 6 — Distance Transform & Watershed Separation (Completed)
+
+### 1. Implementation
+- Added configurable watershed parameters in `src/config.py`: `WATERSHED_TINY_HOLE_RATIO = 0.0008`, `WATERSHED_DIST_BLUR_KERNEL = (5, 5)`, `WATERSHED_LOCAL_MAX_WINDOW = 15`, `WATERSHED_REL_DIST_THRESHOLD = 0.42`, `WATERSHED_MIN_PEAK_DIST_PX = 14.0`, `WATERSHED_PEAK_SEPARATION_FACTOR = 0.82`, `WATERSHED_SEED_RADIUS_PX = 5`, `WATERSHED_BG_DILATE_KERNEL = 3`, `WATERSHED_BG_DILATE_ITERATIONS = 1`.
+- Implemented `src/watershed.py` (`fill_small_interior_holes`, `compute_distance_transform`, `find_fruit_center_markers`, `run_watershed_on_mask`, `segment_watershed_candidates`, `save_watershed_debug_visualizations`).
+- Key design fixes verified on real images:
+  - Per-component distance-transform local-maxima selection with geometric radius NMS (`peak_separation_factor = 0.82`) avoids dropping smaller fruits near larger clusters while suppressing duplicate peaks inside one fruit.
+  - Adaptive seed radius (`max(5, min(18, 0.30 * r))`) spans small stem pits so seeds are not trapped by stem-edge gradients.
+  - Background pixels outside `filled_u8` are masked to `(0, 0, 0)` before `cv2.watershed` so background (`label = 1`) cannot flood inward across specular highlights; watershed boundaries (`-1`) and background (`1`) are explicitly excluded from fruit regions, and region area uses exact foreground pixel counts (`np.count_nonzero`).
+- Added `--phase 6` in `main.py` saving separate `markers`, `boundaries`, `regions`, and `summary` debug images per class (and combined mask) in `outputs/intermediate/phase6_watershed/`, plus `outputs/reports/phase6_watershed_summary.csv` and `outputs/reports/phase6_watershed_candidates.csv`.
+
+### 2. Visual Observations & Separate vs. Combined Evaluation
+- **Touching-fruit separation improved substantially over contour-only Phase 5**:
+  - `1.png` oranges: `4` contours → `8` watershed regions (all 6 oranges cleanly separated with areas `38,723–48,557`, plus 2 small green-apple edge fragments).
+  - `2.png` apples: `1` merged contour → `10` regions (all 8 red apples separated, with 1 apple partially split near its yellow stem hole); `2.png` oranges: `7` contours → `17` regions (all 8 oranges separated cleanly with areas `18,657–27,475`, plus yellow apple patches).
+  - `5.png`: Separated oranges remain single clean regions (`18,249` and `18,193` px).
+  - `3.png`: Oranges `3` contours → `20` watershed regions (separating dense touching clusters).
+- **Separate vs. combined mask**:
+  - On `2.png`, `combined_mask` (`ws_combined_total = 16`) fills interior yellow patches inside bi-color apples and separates all 4 rows cleanly in `03_regions`.
+  - However, on `1.png` (`5` vs `13`), `4.png` (`4` vs `28`), and `7.jpg` (`3` vs `33`), `combined_mask` merges apples, oranges, and warm background into huge blobs where smaller fruits are suppressed. Therefore, keeping **separate class masks** (with Phase 9 duplicate/IoU reconciliation) is much safer across varied scenes.
+- **Known limitations**:
+  - Substantial 3D overlap (`4.png` wooden crate, `7.jpg` wicker basket) and large stem-pit/yellow-patch holes (`1.png` left red apple, `3.png` bi-color apples) do not reveal true hidden boundaries, causing partial splits or merged background regions that cannot be solved by watershed alone.
+
+### 3. Verification
+- `python main.py --phase 6`: Processed all 7/7 dataset images and saved separate debug visualizations for markers, boundaries, and regions.
+- `python -m pytest -v`: **20 passed in 8.57s** (`tests/test_phase1_image_io.py` through `tests/test_phase6_watershed.py`).
