@@ -102,3 +102,22 @@
 ### 3. Verification
 - `python main.py --phase 4`: Processed all 7/7 dataset images and saved before-and-after comparisons.
 - `python -m pytest -v`: **15 passed in 13.70s** (`tests/test_phase1_image_io.py` through `tests/test_phase4_morphology.py`).
+
+---
+
+## Phase 5 — Connected Components & Contours (Completed)
+
+### 1. Implementation
+- Added configurable area bounds in `src/config.py`: `MIN_CONTOUR_AREA_PX = 350`, `MIN_CONTOUR_AREA_RATIO = 0.001` (`0.1%` of image area), `MAX_CONTOUR_AREA_RATIO = 0.85` (keeps merged multi-fruit clusters intact for Phase 6 watershed).
+- Created `src/detection.py` with `CandidateRegion`, `compute_area_bounds()`, `extract_contours_from_mask()`, `extract_candidate_regions()`, and `candidates_to_records()`.
+- Added `draw_contour_candidates()` in `src/visualization.py` and `--phase 5` in `main.py`, saving debug overlays to `outputs/intermediate/phase5_contours/*_contours.png`, `outputs/reports/phase5_contour_summary.csv`, and `outputs/reports/phase5_candidates.csv`.
+
+### 2. Visual & Quantitative Observations
+- Tiny noise contours were filtered across all 7 images (e.g., `1.png`: 20 raw → 5 accepted; `2.png`: 25 → 8; `5.png`: 18 → 9; `3.png`: 37 → 13; `7.jpg`: 121 → 22).
+- Separated oranges in `5.png` produced clean single candidates (`#8(O)` area `18894.5`, circularity `0.8964`; `#9(O)` area `18738.5`, circularity `0.8900`).
+- Touching fruits merged into single multi-fruit contours (`1.png` `#1(A)` & `#2(O)`, `2.png` `#1(A)` & `#2(O)` with low circularity `0.23–0.42`), confirming Phase 6 watershed separation is needed next.
+- Yellow patches inside red/bi-color apples produced nested or overlapping `orange_mask` candidates (`2.png`, `5.png`, `3.png`), confirming Phase 7–9 feature classification and duplicate-reconciliation rules are needed later.
+
+### 3. Verification
+- `python main.py --phase 5`: Processed all 7/7 dataset images and exported 90 structured candidate records.
+- `python -m pytest -v`: **17 passed in 11.02s** (`tests/test_phase1_image_io.py` through `tests/test_phase5_contours.py`).
