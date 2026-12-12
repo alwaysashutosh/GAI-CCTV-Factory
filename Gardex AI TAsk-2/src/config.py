@@ -26,3 +26,12 @@ FRUITS360_SUMMARY_CSV = REPORTS_DIR / "fruits360_summary.csv"
 # Supported OpenCV still-image extensions (case-insensitive)
 SUPPORTED_IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp")
 ALL_CANDIDATE_IMAGE_EXTENSIONS = SUPPORTED_IMAGE_EXTENSIONS + (".avif",)
+
+# Phase 2: Preprocessing parameters
+# Resize very high-resolution images so morphology kernels and area thresholds scale predictably.
+MAX_IMAGE_SIDE = 1280
+# Modest odd Gaussian kernel smooths sensor/peel noise without erasing fruit boundaries.
+GAUSSIAN_BLUR_KERNEL = (5, 5)
+GAUSSIAN_BLUR_SIGMA_X = 0.0
+PREPROCESS_INTERMEDIATE_DIR = INTERMEDIATE_DIR / "phase2_preprocessing"
+

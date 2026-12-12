@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.config import (
+    DATASET_DIR,
     DATASET_SUMMARY_CSV,
     FRUITS360_APPLE_DIR,
     FRUITS360_ORANGE_DIR,
@@ -19,8 +20,11 @@ from src.config import (
     GROUND_TRUTH_CSV,
     INTERMEDIATE_DIR,
     MIXED_IMAGES_DIR,
+    PREPROCESS_INTERMEDIATE_DIR,
+    REPORTS_DIR,
 )
 from src.image_io import inspect_directory, inspect_image, list_image_files
+from src.preprocessing import preprocess_image, save_preprocessing_visualizations
 from src.visualization import save_sample_grid
 
 
@@ -90,22 +94,80 @@ def summarize_fruits360(
     return summary_df
 
 
+def run_phase2_preprocessing(
+    input_dir: Path = DATASET_DIR,
+    output_dir: Path = PREPROCESS_INTERMEDIATE_DIR,
+    summary_csv_path: Path = REPORTS_DIR / "phase2_preprocessing_summary.csv",
+    recursive: bool = True,
+) -> pd.DataFrame:
+    """Run Phase 2 preprocessing on all readable images and save intermediate visualizations."""
+    files = list_image_files(input_dir, recursive=recursive)
+    rows: list[dict[str, object]] = []
+    for img_path in files:
+        rel_stem = (
+            img_path.relative_to(input_dir).with_suffix("").as_posix().replace("/", "_")
+            if input_dir.is_dir()
+            else img_path.stem
+        )
+        try:
+            prep = preprocess_image(img_path)
+            saved = save_preprocessing_visualizations(prep, stem=rel_stem, output_dir=output_dir)
+            rows.append(
+                {
+                    "filename": img_path.name,
+                    "relative_path": img_path.relative_to(input_dir).as_posix()
+                    if input_dir.is_dir()
+                    else img_path.name,
+                    "status": "ok",
+                    "orig_width": prep.original_size[0],
+                    "orig_height": prep.original_size[1],
+                    "proc_width": prep.processed_size[0],
+                    "proc_height": prep.processed_size[1],
+                    "scale_factor": round(prep.scale_factor, 4),
+                    "saved_artifacts": len(saved),
+                    "error": "",
+                }
+            )
+        except Exception as exc:
+            rows.append(
+                {
+                    "filename": img_path.name,
+                    "relative_path": img_path.relative_to(input_dir).as_posix()
+                    if input_dir.is_dir()
+                    else img_path.name,
+                    "status": "error",
+                    "orig_width": None,
+                    "orig_height": None,
+                    "proc_width": None,
+                    "proc_height": None,
+                    "scale_factor": None,
+                    "saved_artifacts": 0,
+                    "error": str(exc),
+                }
+            )
+
+    df = pd.DataFrame(rows)
+    summary_csv_path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(summary_csv_path, index=False)
+    return df
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Classical Computer Vision Fruit Detection (Phase 1: Dataset Inspection)"
+        description="Classical Computer Vision Fruit Detection (Phases 1-2)"
     )
     parser.add_argument(
         "--phase",
         type=int,
         default=1,
-        choices=[1],
-        help="Pipeline phase to run (currently Phase 1 inspection).",
+        choices=[1, 2],
+        help="Pipeline phase to run (1=inspection, 2=preprocessing).",
     )
     parser.add_argument(
         "--input",
         type=Path,
-        default=MIXED_IMAGES_DIR,
-        help="Directory of input images to inspect.",
+        default=None,
+        help="Input file or directory (defaults to Images-Input/mixed for phase 1, dataset for phase 2).",
     )
     parser.add_argument(
         "--recursive",
@@ -118,7 +180,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_parser().parse_args()
     if args.phase == 1:
-        mixed_df = run_phase1_inspection(input_dir=args.input, recursive=args.recursive)
+        input_path = args.input if args.input is not None else MIXED_IMAGES_DIR
+        mixed_df = run_phase1_inspection(input_dir=input_path, recursive=args.recursive)
         print("=== Phase 1: Mixed Input Image Inspection ===")
         print(mixed_df.to_string(index=False))
 
@@ -152,6 +215,12 @@ def main() -> None:
                     cols=4,
                     figsize_per_cell=(3.2, 3.0),
                 )
+    elif args.phase == 2:
+        input_path = args.input if args.input is not None else DATASET_DIR
+        recursive = True if args.input is None else args.recursive
+        prep_df = run_phase2_preprocessing(input_dir=input_path, recursive=recursive)
+        print("=== Phase 2: Image Preprocessing Summary ===")
+        print(prep_df.to_string(index=False))
 
 
 if __name__ == "__main__":

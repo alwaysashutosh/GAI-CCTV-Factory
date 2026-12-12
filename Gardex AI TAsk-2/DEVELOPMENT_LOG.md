@@ -32,3 +32,23 @@
 ### 4. Verification
 - `python main.py --phase 1 --input dataset --recursive`: All 7 split images in `dataset/` (`input`, `validation`, `test`) are readable; generated `outputs/reports/dataset_summary.csv`, `outputs/reports/fruits360_summary.csv`, `outputs/intermediate/phase1_mixed_samples.png`, and `outputs/intermediate/phase1_fruits360_samples.png`.
 - `python -m pytest -v`: **4 passed in 21.66s** (`tests/test_phase1_image_io.py`).
+
+---
+
+## Phase 2 — Image Preprocessing (Completed)
+
+### 1. Implementation
+- Added preprocessing parameters to `src/config.py`: `MAX_IMAGE_SIDE = 1280`, `GAUSSIAN_BLUR_KERNEL = (5, 5)`, `GAUSSIAN_BLUR_SIGMA_X = 0.0`.
+- Created `src/preprocessing.py` with `validate_bgr_image()`, `resize_preserving_aspect()` (`cv2.INTER_AREA`), `apply_gaussian_blur()`, `preprocess_image()`, and `save_preprocessing_visualizations()`.
+- Original BGR images are kept unmodified; HSV and LAB conversions are computed from the resized, modestly blurred BGR image.
+- Added `--phase 2` support in `main.py` writing `outputs/reports/phase2_preprocessing_summary.csv` and per-image `original`, `blurred`, `hsv_vis`, and `lab_vis` outputs in `outputs/intermediate/phase2_preprocessing/`.
+
+### 2. Visual Observations
+- `1.png` (`1441x821` -> `1280x729`, scale `0.8883`) and `7.jpg` (`2592x3456` -> `960x1280`, scale `0.3704`) downscaled cleanly while preserving aspect ratio; smaller images (`2.png`–`6.png`) stayed at native resolution (`scale = 1.0`).
+- `(5, 5)` Gaussian blur softened citrus peel texture and noise without blurring fruit boundaries.
+- In `1.png`, HSV Saturation (`S`) clearly separates all fruits from the low-saturation white background, while Hue (`H`) and LAB `a*` distinguish red apples, green apples, and oranges.
+- In `7.jpg`, the wicker basket and tablecloth share warm orange/brown hues and moderate saturation with the fruits, and direct sunlight causes specular highlights (`V` near 255, local `S` drop) on two oranges.
+
+### 3. Verification
+- `python main.py --phase 2`: Processed all 7/7 dataset images (`status=ok`, 4 saved artifacts each).
+- `python -m pytest -v`: **8 passed in 13.71s** (`tests/test_phase1_image_io.py`, `tests/test_phase2_preprocessing.py`).
