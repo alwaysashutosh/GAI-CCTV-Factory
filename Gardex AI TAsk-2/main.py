@@ -6,6 +6,7 @@ Currently implements Phase 1 (dataset inspection and validation).
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 from pathlib import Path
 
 import pandas as pd
@@ -19,7 +20,7 @@ from src.config import (
     INTERMEDIATE_DIR,
     MIXED_IMAGES_DIR,
 )
-from src.image_io import inspect_directory, list_image_files
+from src.image_io import inspect_directory, inspect_image, list_image_files
 from src.visualization import save_sample_grid
 
 
@@ -55,6 +56,7 @@ def summarize_fruits360(
     apple_dir: Path = FRUITS360_APPLE_DIR,
     orange_dir: Path = FRUITS360_ORANGE_DIR,
     output_csv: Path = FRUITS360_SUMMARY_CSV,
+    sample_per_variety: int = 5,
 ) -> pd.DataFrame:
     """Summarize the downloaded Fruits-360 separate apple and orange subsets."""
     rows: list[dict[str, object]] = []
@@ -63,7 +65,8 @@ def summarize_fruits360(
             continue
         for variety_dir in sorted(p for p in base_dir.iterdir() if p.is_dir()):
             images = list_image_files(variety_dir)
-            sample_meta = inspect_directory(variety_dir)
+            checked = images if sample_per_variety <= 0 else images[:sample_per_variety]
+            sample_meta = [asdict(inspect_image(p, root_dir=variety_dir)) for p in checked]
             readable_count = sum(1 for r in sample_meta if r["readable"])
             widths = {r["width"] for r in sample_meta if r["readable"]}
             heights = {r["height"] for r in sample_meta if r["readable"]}
@@ -72,7 +75,8 @@ def summarize_fruits360(
                     "fruit_class": class_name,
                     "variety": variety_dir.name,
                     "image_count": len(images),
-                    "readable_count": readable_count,
+                    "checked_sample_count": len(checked),
+                    "checked_readable_count": readable_count,
                     "widths": ",".join(str(w) for w in sorted(widths)),
                     "heights": ",".join(str(h) for h in sorted(heights)),
                 }
@@ -118,9 +122,30 @@ def main() -> None:
             grouped = f360_df.groupby("fruit_class").agg(
                 varieties=("variety", "count"),
                 total_images=("image_count", "sum"),
-                readable_images=("readable_count", "sum"),
+                checked_samples=("checked_sample_count", "sum"),
+                checked_readable=("checked_readable_count", "sum"),
             )
             print(grouped.to_string())
+
+            # Save a representative sample grid of 6 apple + 6 orange varieties
+            sample_paths: list[Path] = []
+            sample_titles: list[str] = []
+            for cls_name, base_dir in (("apple", FRUITS360_APPLE_DIR), ("orange", FRUITS360_ORANGE_DIR)):
+                if not base_dir.exists():
+                    continue
+                for vdir in sorted(p for p in base_dir.iterdir() if p.is_dir())[:6]:
+                    imgs = list_image_files(vdir)
+                    if imgs:
+                        sample_paths.append(imgs[0])
+                        sample_titles.append(f"{cls_name}: {vdir.name}")
+            if sample_paths:
+                save_sample_grid(
+                    sample_paths,
+                    INTERMEDIATE_DIR / "phase1_fruits360_samples.png",
+                    titles=sample_titles,
+                    cols=4,
+                    figsize_per_cell=(3.2, 3.0),
+                )
 
 
 if __name__ == "__main__":
