@@ -1,0 +1,37 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Large data, videos, and datasets
+Videos/
+data/videos/input/*.mp4
+data/videos/input/*.avi
+data/videos/input/*.mov
+data/dataset/
+data/annotation_candidates/
+
+# Model weights
+models/*.pt
+models/*.onnx
+models/*.engine
+*.pt
+
+# Generated outputs and runs
+outputs/
+runs/
+.ultralytics/
+Ultralytics/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.docs/
