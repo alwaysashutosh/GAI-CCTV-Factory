@@ -35,3 +35,35 @@ GAUSSIAN_BLUR_KERNEL = (5, 5)
 GAUSSIAN_BLUR_SIGMA_X = 0.0
 PREPROCESS_INTERMEDIATE_DIR = INTERMEDIATE_DIR / "phase2_preprocessing"
 
+# Phase 3: Colour segmentation thresholds (OpenCV HSV: H in [0, 179], S,V in [0, 255])
+# Red wraps around H=0/179 in OpenCV HSV, so red apples use two hue ranges.
+# S >= 75 excludes low-saturation white/gray backgrounds; V >= 45 excludes dark/black backgrounds.
+APPLE_RED_HSV_RANGES: tuple[tuple[tuple[int, int, int], tuple[int, int, int]], ...] = (
+    ((0, 75, 45), (8, 255, 255)),
+    ((168, 75, 45), (179, 255, 255)),
+)
+
+# Orange fruit HSV range (calibrated from hue valley between red apples and green apples).
+ORANGE_HSV_RANGES: tuple[tuple[tuple[int, int, int], tuple[int, int, int]], ...] = (
+    ((9, 85, 50), (26, 255, 255)),
+)
+
+# Optional green-apple HSV range (kept disabled in the initial two-colour baseline per guide).
+INCLUDE_GREEN_APPLE_MASK = False
+APPLE_GREEN_HSV_RANGES: tuple[tuple[tuple[int, int, int], tuple[int, int, int]], ...] = (
+    ((28, 55, 45), (65, 255, 255)),
+)
+
+# Optional LAB colour refinement (OpenCV LAB: L, a*, b* in [0, 255], neutral a*=128, b*=128).
+USE_LAB_REFINEMENT = False
+APPLE_RED_LAB_RANGE: tuple[tuple[int, int, int], tuple[int, int, int]] = (
+    (20, 142, 115),
+    (255, 255, 220),
+)
+ORANGE_LAB_RANGE: tuple[tuple[int, int, int], tuple[int, int, int]] = (
+    (30, 130, 155),
+    (255, 210, 255),
+)
+
+SEGMENTATION_INTERMEDIATE_DIR = INTERMEDIATE_DIR / "phase3_masks"
+
