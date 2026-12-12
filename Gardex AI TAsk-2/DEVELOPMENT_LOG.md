@@ -235,3 +235,21 @@
 - `python main.py --input dataset --output outputs/annotated --recursive`: Annotated all **7/7** images (`84` total accepted detections) and wrote CSV/JSON reports.
 - `python main.py --input dataset/input/1.png --output outputs/annotated/single_check --reports-dir outputs/reports/single_check`: Single-image mode succeeded (`2` apples, `6` oranges, `8` total in `435.69 ms`).
 - `python -m pytest -v`: **31 passed in 8.75s** (`tests/test_phase1_image_io.py` through `tests/test_phase9_pipeline.py`).
+
+---
+
+## Phases 10–12 — Evaluation, Optional UI, and Final Documentation (Completed)
+
+### 1. Implementation
+- **Phase 10 (`src/evaluation.py`, `tests/test_phase10_evaluation.py`)**: Implemented `compute_count_accuracy_pct()`, `evaluate_mixed_dataset()`, and `evaluate_fruits360_varieties()`, wired `--phase 10` in `main.py`, and exported `outputs/reports/evaluation_results.csv`, `outputs/reports/evaluation_summary.json`, and `outputs/reports/fruits360_evaluation.csv`.
+- **Phase 11 (`app.py`)**: Added an optional Streamlit UI supporting image upload, optional green-apple toggle, side-by-side original/annotated display, class/total metrics, and expandable intermediate masks (`python -m py_compile app.py` passed).
+- **Phase 12 (`README.md`)**: Documented the full classical CV architecture, workflow diagram, installation/CLI instructions, exact observed evaluation tables, and honest limitations.
+
+### 2. Evaluation Results (`python main.py --phase 10`)
+- **Mixed dataset (two-colour baseline, 7 images)**: Apple MAE `6.43`, Orange MAE `2.14`, Total MAE `4.86`, Mean count accuracy `69.79%`, Mean time `378.19 ms/image`.
+- **Mixed dataset (with `--include-green`)**: `1.png` `100.00%` (`5/5` apples, `6/6` oranges), `6.png` `87.50%`, overall Total MAE `3.29`, Mean count accuracy `78.24%`.
+- **Fruits-360 isolated check (`50` per variety)**: `Apple Red 1`, `Apple Red Delicious 1`, `Apple Crimson Snow 1`, `Orange 1`, and `Orange 2` all achieved `50/50 (100.0%)`; `Apple Granny Smith 1` achieved `50/50 (100.0%)` with `--include-green`; `Apple Golden 1` (`0/50`) and `Apple Red Yellow 1` (`5/50`) quantify the yellow-hue limitation.
+
+### 3. Final Verification
+- `python main.py --phase 10`: Completed cleanly and exported evaluation CSV/JSON artifacts.
+- `python -m pytest -v`: **34 passed in 9.11s** (`tests/test_phase1_image_io.py` through `tests/test_phase10_evaluation.py`).
