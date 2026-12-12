@@ -233,7 +233,10 @@ def run_watershed_on_mask(
             peak_centers=peak_centers,
         )
 
-    ws_markers = cv2.watershed(bgr_image.copy(), markers.astype(np.int32))
+    # Mask out background pixels to (0, 0, 0) so the foreground/background boundary forms
+    # a strong gradient wall and background label=1 cannot flood inward across specular highlights.
+    masked_bgr = cv2.bitwise_and(bgr_image, bgr_image, mask=filled_u8)
+    ws_markers = cv2.watershed(masked_bgr, markers.astype(np.int32))
 
     # Extract individual region candidates while explicitly excluding boundary (-1) and bg (1).
     region_entries: list[tuple[tuple[int, int, int, int], np.ndarray, float, float]] = []
