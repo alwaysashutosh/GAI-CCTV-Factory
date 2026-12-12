@@ -172,3 +172,34 @@
 ### 3. Verification
 - `python main.py --phase 7`: Extracted features for all **185** watershed candidates across 7/7 dataset images into `outputs/reports/phase7_features.csv`.
 - `python -m pytest -v`: **23 passed in 8.71s** (`tests/test_phase1_image_io.py` through `tests/test_phase7_features.py`).
+
+---
+
+## Phase 8 — Rule-Based Apple vs. Orange Classification (Completed)
+
+### 1. Implementation
+- Added configurable classification thresholds in `src/config.py`: `CLASSIFY_MIN_MASK_PIXELS = 250`, `CLASSIFY_MIN_SATURATION = 85.0`, `CLASSIFY_MIN_SOLIDITY = 0.35`, `CLASSIFY_MIN_EXTENT = 0.20`, `CLASSIFY_MIN_CONFIDENCE = 0.70`, `CLASSIFY_MIN_MARGIN = 0.15`, hue/LAB boundaries (`CLASSIFY_ORANGE_MIN_SAT = 165.0`, `CLASSIFY_ORANGE_MIN_LAB_B = 175.0`, `CLASSIFY_APPLE_MIN_LAB_A = 148.0`), and optional `INCLUDE_GREEN_APPLE_RULE = False`.
+- Created `src/classification.py` with `ClassificationResult`, `classify_candidate()`, `classify_candidates()`, and `export_classification_csv()`.
+- Scoring combines colour dominance inside the region mask (wrap-around red hue + LAB `a*` vs. orange hue + saturation + LAB `b*`) with compact shape support (`circularity`, `solidity`). Low-saturation, irregular sliver, or low-confidence/low-margin candidates return `unknown` rather than forcing a class.
+- Added `--phase 8` in `main.py` exporting `outputs/reports/phase8_classification.csv` and `outputs/reports/phase8_classification_summary.csv`.
+
+### 2. Classification Results & Error Measurements
+- **Mixed dataset (`input`, `validation`, `test`) before Phase 9 deduplication**:
+  - `input/1.png`: `5` apple, `7` orange, `1` unknown (GT: `5` apple [incl. 3 green], `6` orange).
+  - `input/2.png`: `10` apple, `9` orange, `8` unknown (GT: `8` apple, `8` orange — 8 pale yellow/stem apple patches rejected as `unknown`).
+  - `input/5.png`: `3` apple, `2` orange, `4` unknown (GT: `5` apple [incl. 2 green], `2` orange — all 4 spurious yellow apple patches rejected as `unknown`).
+  - `validation/3.png`: `21` apple, `18` orange, `2` unknown (GT: `10` apple, `13` orange — bi-color apples fragment across masks).
+  - `validation/6.png`: `13` apple, `19` orange, `2` unknown (GT: `32` apple, `0` orange — yellow apples classified as `orange` by colour rule).
+  - `test/4.png`: `15` apple, `9` orange, `4` unknown (GT: `14` visible apple, `5` visible orange).
+  - `test/7.jpg`: `23` apple, `9` orange, `1` unknown (GT: `3` visible apple, `5` visible orange — warm basket/cloth false positives).
+- **Supplementary Fruits-360 evaluation (50 isolated samples per variety)**:
+  - `Apple Red 1`: `50/50` correct (`0` wrong, `0` unknown).
+  - `Apple Red Delicious 1`: `50/50` correct (`0` wrong, `0` unknown).
+  - `Orange 1`: `50/50` correct (`0` wrong, `0` unknown).
+  - `Orange 2`: `50/50` correct (`0` wrong, `0` unknown).
+  - `Apple Red Yellow 1` (bi-color): `5/50` correct, `45/50` misclassified as `orange` (yellow skin overlaps orange hue).
+  - `Apple Golden 1` (yellow): `0/50` correct, `50/50` misclassified as `orange`.
+
+### 3. Verification
+- `python main.py --phase 8`: Classified all **185** candidates across 7/7 mixed dataset images.
+- `python -m pytest -v`: **26 passed in 9.06s** (`tests/test_phase1_image_io.py` through `tests/test_phase8_classification.py`).
