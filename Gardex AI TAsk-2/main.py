@@ -11,7 +11,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.classification import classify_candidates, export_classification_csv
 from src.config import (
+    CLASSIFICATION_REPORT_CSV,
     CONTOUR_INTERMEDIATE_DIR,
     DATASET_DIR,
     DATASET_SUMMARY_CSV,
@@ -416,16 +418,67 @@ def run_phase7_features(
     return summary_df
 
 
+def run_phase8_classification(
+    input_dir: Path = DATASET_DIR,
+    classification_csv_path: Path = CLASSIFICATION_REPORT_CSV,
+    summary_csv_path: Path = REPORTS_DIR / "phase8_classification_summary.csv",
+    ground_truth_path: Path = GROUND_TRUTH_CSV,
+    recursive: bool = True,
+) -> pd.DataFrame:
+    """Run Phase 8 rule-based classification on watershed candidates and compare with ground truth."""
+    files = list_image_files(input_dir, recursive=recursive)
+    all_results = []
+    summary_rows: list[dict[str, object]] = []
+
+    for img_path in files:
+        rel_path = (
+            img_path.relative_to(input_dir).as_posix() if input_dir.is_dir() else img_path.name
+        )
+        prep = preprocess_image(img_path)
+        raw_masks = create_colour_masks(prep)
+        cleaned = clean_segmentation_masks(raw_masks)
+        ws_candidates, _ = segment_watershed_candidates(prep, cleaned, include_combined=False)
+        feats = extract_features_for_candidates(ws_candidates, prep, image_name=rel_path)
+        results = classify_candidates(feats)
+        all_results.extend(results)
+
+        pred_apple = sum(1 for r in results if r.predicted_class == "apple")
+        pred_orange = sum(1 for r in results if r.predicted_class == "orange")
+        pred_unknown = sum(1 for r in results if r.predicted_class == "unknown")
+        summary_rows.append(
+            {
+                "filename": img_path.name,
+                "relative_path": rel_path,
+                "total_candidates": len(results),
+                "pred_apple": pred_apple,
+                "pred_orange": pred_orange,
+                "pred_unknown": pred_unknown,
+            }
+        )
+
+    export_classification_csv(all_results, classification_csv_path)
+    summary_df = pd.DataFrame(summary_rows)
+    if ground_truth_path.exists():
+        gt_df = pd.read_csv(ground_truth_path)[
+            ["filename", "split", "apple_count", "orange_count", "total_count"]
+        ]
+        summary_df = summary_df.merge(gt_df, on="filename", how="left")
+
+    summary_csv_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_df.to_csv(summary_csv_path, index=False)
+    return summary_df
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Classical Computer Vision Fruit Detection (Phases 1-7)"
+        description="Classical Computer Vision Fruit Detection (Phases 1-8)"
     )
     parser.add_argument(
         "--phase",
         type=int,
         default=1,
-        choices=[1, 2, 3, 4, 5, 6, 7],
-        help="Pipeline phase to run (1=inspection, 2=preprocessing, 3=colour masks, 4=morphology, 5=contours, 6=watershed, 7=features).",
+        choices=[1, 2, 3, 4, 5, 6, 7, 8],
+        help="Pipeline phase to run (1-8).",
     )
     parser.add_argument(
         "--input",
@@ -515,6 +568,12 @@ def main() -> None:
         feat_df = run_phase7_features(input_dir=input_path, recursive=recursive)
         print("=== Phase 7: Candidate Feature Extraction Summary ===")
         print(feat_df.to_string(index=False))
+    elif args.phase == 8:
+        input_path = args.input if args.input is not None else DATASET_DIR
+        recursive = True if args.input is None else args.recursive
+        cls_df = run_phase8_classification(input_dir=input_path, recursive=recursive)
+        print("=== Phase 8: Rule-Based Classification Summary ===")
+        print(cls_df.to_string(index=False))
 
 
 if __name__ == "__main__":
