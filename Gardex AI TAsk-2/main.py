@@ -15,6 +15,7 @@ from src.config import (
     CONTOUR_INTERMEDIATE_DIR,
     DATASET_DIR,
     DATASET_SUMMARY_CSV,
+    FEATURES_REPORT_CSV,
     FRUITS360_APPLE_DIR,
     FRUITS360_ORANGE_DIR,
     FRUITS360_SUMMARY_CSV,
@@ -26,6 +27,7 @@ from src.config import (
     WATERSHED_INTERMEDIATE_DIR,
 )
 from src.detection import candidates_to_records, extract_candidate_regions
+from src.features import export_features_csv, extract_features_for_candidates
 from src.image_io import inspect_directory, inspect_image, list_image_files
 from src.preprocessing import preprocess_image, save_preprocessing_visualizations
 from src.segmentation import (
@@ -365,16 +367,65 @@ def run_phase6_watershed(
     return summary_df
 
 
+def run_phase7_features(
+    input_dir: Path = DATASET_DIR,
+    features_csv_path: Path = FEATURES_REPORT_CSV,
+    summary_csv_path: Path = REPORTS_DIR / "phase7_feature_summary.csv",
+    recursive: bool = True,
+) -> pd.DataFrame:
+    """Run Phase 7 feature extraction on watershed candidates and export CSVs."""
+    files = list_image_files(input_dir, recursive=recursive)
+    all_features = []
+    summary_rows: list[dict[str, object]] = []
+
+    for img_path in files:
+        rel_path = (
+            img_path.relative_to(input_dir).as_posix() if input_dir.is_dir() else img_path.name
+        )
+        prep = preprocess_image(img_path)
+        raw_masks = create_colour_masks(prep)
+        cleaned = clean_segmentation_masks(raw_masks)
+        ws_candidates, _ = segment_watershed_candidates(prep, cleaned, include_combined=False)
+        feats = extract_features_for_candidates(ws_candidates, prep, image_name=rel_path)
+        all_features.extend(feats)
+
+        apple_feats = [f for f in feats if f.source_mask == "apple_mask"]
+        orange_feats = [f for f in feats if f.source_mask == "orange_mask"]
+        summary_rows.append(
+            {
+                "filename": img_path.name,
+                "relative_path": rel_path,
+                "candidate_count": len(feats),
+                "apple_mask_cands": len(apple_feats),
+                "orange_mask_cands": len(orange_feats),
+                "mean_circularity": round(
+                    sum(f.circularity for f in feats) / len(feats), 4
+                )
+                if feats
+                else 0.0,
+                "mean_solidity": round(sum(f.solidity for f in feats) / len(feats), 4)
+                if feats
+                else 0.0,
+            }
+        )
+
+    export_features_csv(all_features, features_csv_path)
+    summary_df = pd.DataFrame(summary_rows)
+    summary_csv_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_df.to_csv(summary_csv_path, index=False)
+    return summary_df
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Classical Computer Vision Fruit Detection (Phases 1-6)"
+        description="Classical Computer Vision Fruit Detection (Phases 1-7)"
     )
     parser.add_argument(
         "--phase",
         type=int,
         default=1,
-        choices=[1, 2, 3, 4, 5, 6],
-        help="Pipeline phase to run (1=inspection, 2=preprocessing, 3=colour masks, 4=morphology, 5=contours, 6=watershed).",
+        choices=[1, 2, 3, 4, 5, 6, 7],
+        help="Pipeline phase to run (1=inspection, 2=preprocessing, 3=colour masks, 4=morphology, 5=contours, 6=watershed, 7=features).",
     )
     parser.add_argument(
         "--input",
@@ -458,6 +509,12 @@ def main() -> None:
         ws_df = run_phase6_watershed(input_dir=input_path, recursive=recursive)
         print("=== Phase 6: Watershed Separation Summary ===")
         print(ws_df.to_string(index=False))
+    elif args.phase == 7:
+        input_path = args.input if args.input is not None else DATASET_DIR
+        recursive = True if args.input is None else args.recursive
+        feat_df = run_phase7_features(input_dir=input_path, recursive=recursive)
+        print("=== Phase 7: Candidate Feature Extraction Summary ===")
+        print(feat_df.to_string(index=False))
 
 
 if __name__ == "__main__":
