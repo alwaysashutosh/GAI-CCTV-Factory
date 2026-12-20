@@ -1,8 +1,0 @@
-filename,split,apple_count,orange_count,total_count,notes
-1.png,input,5,6,11,"Light white background; 2 red + 3 green apples and 6 oranges; slight touching and soft shadows"
-2.png,input,8,8,16,"White background; 4x4 grid of 8 red/yellow apples and 8 oranges touching each other"
-3.png,validation,10,13,23,"White background; dense random arrangement of 10 bi-color red/yellow apples and 13 oranges with multiple touching pairs"
-4.png,test,14,5,19,"Wooden crate with warm wood background and heavy 3D overlap/occlusion (14 apples and 5 oranges clearly visible plus ~4 deeply occluded slivers)"
-5.png,input,5,2,7,"Dark black wood background; 5 complete apples (red, green, bi-color) + 1 tiny right-edge sliver, 2 oranges; well separated"
-6.png,validation,32,0,32,"Black background; apples only (red, green, yellow) with ~9 border-cropped apples; original file renamed from .avif (decoded to PNG in dataset/validation)"
-7.jpg,test,3,5,8,"Wicker basket in harsh sunlight/shadows with warm background cloth; 3 visible apples (2 red, 1 green) and 5 visible oranges plus occluded slivers; 2592x3456"
