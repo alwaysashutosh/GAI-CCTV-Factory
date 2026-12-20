@@ -1,4 +1,4 @@
-# Guardex AI — Real-Time Conveyor Belt Monitoring System
+# GAI — Real-Time Conveyor Belt Monitoring System
 
 A modular computer vision pipeline for fixed-camera conveyor belt footage that tracks mixed objects, counts directional line crossings, estimates individual object speeds using planar homography calibration, and measures conveyor belt motion independently of carried objects.
 
